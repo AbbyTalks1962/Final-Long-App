@@ -20,6 +20,12 @@ h1,h2,h3{letter-spacing:-.035em}
 [data-testid="stMetric"] *{color:#18374a}
 [data-testid="stVerticalBlockBorderWrapper"]{border-radius:14px}
 .stage{padding:15px 18px;border-radius:12px;background:#edf4f7;color:#17344a;margin:8px 0}
+.cash-demo{background:#f2f6f9;color:#17344a;border:1px solid #d7e2ea;border-radius:14px;padding:20px;margin:12px 0 20px}
+.cash-demo h4{margin:0 0 14px;font-size:1.1rem;color:#17344a}
+.cash-demo .business{padding:15px 0;border-top:1px solid #d6e1e8}
+.cash-demo .bar-label{display:flex;justify-content:space-between;gap:12px;margin:10px 0 5px;flex-wrap:wrap;font-size:15px}
+.cash-demo .bar-track{height:24px;background:#dce5ed;border-radius:6px;overflow:hidden}
+.cash-demo .bar-fill{height:100%;border-radius:6px}
 .stage b{color:#1c6272}.stage .rail{height:16px;background:#d5e2e8;border-radius:7px;overflow:hidden;margin:10px 0}.stage .fill{height:16px;border-radius:7px}
 .stTabs [data-baseweb="tab-list"]{gap:12px}.stTabs [data-baseweb="tab"]{font-size:1rem;padding:9px 14px}
 @media(max-width:650px){.block-container{padding:1rem}.hero{padding:24px}.hero h1{font-size:1.8rem}}
@@ -48,10 +54,15 @@ def metriccards(items):
     for c,(label,value,h) in zip(st.columns(len(items)),items): c.metric(label,value,help=h)
 def render_chart(chart):
     """One readable theme for every chart, avoiding dense labels on narrow screens."""
-    chart=chart.configure_axis(labelFontSize=12,titleFontSize=13,labelPadding=8,titlePadding=13,
-        labelOverlap=True,gridColor='#dce4eb',gridOpacity=.65,tickSize=4).configure_view(stroke=None).configure_legend(
-        labelFontSize=12,labelLimit=230,titleFontSize=12,padding=10,columns=1).configure_title(fontSize=16,anchor='start',offset=15)
-    st.altair_chart(chart,width='stretch')
+    # Disable Streamlit's automatic chart theme: it can add extra minor ticks.
+    # Keep titles outside the plot, so they wrap on small displays.
+    if isinstance(chart.title,str):
+        st.markdown('**'+chart.title+'**')
+        chart.title=alt.Undefined
+    chart=chart.configure_axis(labelFontSize=12,titleFontSize=13,labelPadding=10,titlePadding=15,
+        labelOverlap='greedy',labelColor='#344b60',titleColor='#344b60',gridColor='#dce4eb',gridOpacity=.65,tickSize=4).configure_view(stroke=None).configure_legend(
+        labelFontSize=12,labelLimit=245,labelColor='#344b60',titleColor='#344b60',titleFontSize=12,padding=10,columns=1,orient='bottom').configure_title(fontSize=16,anchor='start',offset=15).configure(background='#ffffff')
+    st.altair_chart(chart,width='stretch',theme=None)
 
 def axis_ticks(lo,hi,integer=False):
     """At most five or six explicitly chosen major ticks, with no minor tick text."""
@@ -63,6 +74,31 @@ def axis_ticks(lo,hi,integer=False):
     if integer:step=max(1,int(np.ceil(step)))
     ticks=np.arange(np.ceil(lo/step)*step,hi+step*1e-8,step)
     return [float(x) for x in ticks]
+
+def numeric_ticks(values,zero=False,integer=False):
+    vals=pd.to_numeric(pd.Series(values),errors='coerce').replace([np.inf,-np.inf],np.nan).dropna()
+    if vals.empty:return [0]
+    low,high=float(vals.min()),float(vals.max())
+    if zero:low=min(0,low);high=max(0,high)
+    if low==high:
+        pad=max(abs(low)*.2,1 if integer else .001)
+        low-=pad;high+=pad
+    # A little headroom around the observations; explicit values prevent dense ticks.
+    pad=(high-low)*.05
+    return axis_ticks(low-pad,high+pad,integer)
+
+def cash_example():
+    st.markdown('**Same profit, different cash flow**')
+    st.caption('Illustrative dollars; every bar uses the same $20 maximum.')
+    blocks=[]
+    for name,profit,cash in [('Business A',15,5),('Business B',15,20)]:
+        rows=[]
+        for label,value,color in [('Reported profit',profit,'#237d89'),('Operating cash flow',cash,'#c16a42')]:
+            rows.append(f'<div class="bar-label"><span>{label}</span><strong>${value}</strong></div><div class="bar-track" role="img" aria-label="{label}: ${value} out of ${20}"><div class="bar-fill" style="width:{value/20*100:.0f}%;background:{color}"></div></div>')
+        blocks.append(f'<div class="business"><strong>{name}</strong>{"".join(rows)}</div>')
+    st.markdown('<div class="cash-demo"><h4>Compare the two businesses</h4>'+''.join(blocks)+'</div>',unsafe_allow_html=True)
+    st.write('**Business A:** reports $15 in profit but generates only $5 in operating cash. **Business B:** reports the same profit but generates $20 in operating cash.')
+
 
 def show_bar(df,x,y,title,color='#287f8a',pct=False,unit=None):
     d=df[[y,x]].copy();d[x]=pd.to_numeric(d[x],errors='coerce').replace([np.inf,-np.inf],np.nan)
@@ -93,7 +129,7 @@ def trend(frame,title,axis,pct=False):
     d=frame.rename_axis('Year').reset_index().melt('Year',var_name='Measure',value_name='Value')
     st.markdown('**'+title+'**')
     if d.Value.notna().sum()==0:st.info('No historical values available.');return
-    base=alt.Chart(d).encode(x=alt.X('Year:O',title='Historical year',axis=alt.Axis(labelAngle=0)),y=alt.Y('Value:Q',title=axis,axis=alt.Axis(format='.1%' if pct else ',.2~f',tickCount=5)),color=alt.Color('Measure:N',legend=alt.Legend(title=None,orient='bottom'),scale=alt.Scale(range=['#237d89','#c16a42','#5777a6','#8165a8'])),tooltip=[alt.Tooltip('Year:O',title='Year'),alt.Tooltip('Measure:N'),alt.Tooltip('Value:Q',format='.1%' if pct else ',.2f')])
+    base=alt.Chart(d).encode(x=alt.X('Year:O',title='Historical year',axis=alt.Axis(labelAngle=0)),y=alt.Y('Value:Q',title=axis,axis=alt.Axis(format='.1%' if pct else '.3~s',values=numeric_ticks(d.Value))),color=alt.Color('Measure:N',legend=alt.Legend(title=None,orient='bottom'),scale=alt.Scale(range=['#237d89','#c16a42','#5777a6','#8165a8'])),tooltip=[alt.Tooltip('Year:O',title='Year'),alt.Tooltip('Measure:N'),alt.Tooltip('Value:Q',format='.1%' if pct else ',.2f')])
     # No overlapping labels when several series meet; exact values are below.
     render_chart(base.mark_line(point=True,strokeWidth=3).properties(height=300))
     with st.expander('Exact yearly values'):
@@ -103,7 +139,7 @@ def yearly_bars(frame,title,unit,pct=True):
     d=frame.rename_axis('Year').reset_index().melt('Year',var_name='Group',value_name='Value').dropna(subset=['Value'])
     st.markdown('**'+title+'**')
     if d.empty:st.info('No values available.');return
-    base=alt.Chart(d).encode(x=alt.X('Year:O',title='Historical year',axis=alt.Axis(labelAngle=0)),xOffset='Group:N',y=alt.Y('Value:Q',title=unit,axis=alt.Axis(format='.0%' if pct else ',d',tickCount=5)),color=alt.Color('Group:N',legend=alt.Legend(title=None,orient='bottom'),scale=alt.Scale(range=['#237d89','#8b9aae','#c16a42'])),tooltip=[alt.Tooltip('Year:O'),alt.Tooltip('Group:N'),alt.Tooltip('Value:Q',format='.1%' if pct else ',d')])
+    base=alt.Chart(d).encode(x=alt.X('Year:O',title='Historical year',axis=alt.Axis(labelAngle=0)),xOffset='Group:N',y=alt.Y('Value:Q',title=unit,axis=alt.Axis(format='.0%' if pct else ',d',values=numeric_ticks(d.Value,zero=True,integer=not pct))),color=alt.Color('Group:N',legend=alt.Legend(title=None,orient='bottom'),scale=alt.Scale(range=['#237d89','#8b9aae','#c16a42'])),tooltip=[alt.Tooltip('Year:O'),alt.Tooltip('Group:N'),alt.Tooltip('Value:Q',format='.1%' if pct else ',d')])
     render_chart(base.mark_bar(cornerRadiusEnd=4).properties(height=310))
     with st.expander('Exact yearly values'):
         st.dataframe(frame.style.format('{:.2%}' if pct else '{:,.0f}',na_rep='Unavailable'),width='stretch')
@@ -248,7 +284,7 @@ def industry_lab(e,a,f,cfg,key):
         near=others.head(9)
         if t not in near.Ticker.values:near=pd.concat([near,others[others.Ticker==t]])
         chart=near.melt(id_vars=['Ticker','Industry'],value_vars=['Raw value','Adjusted value'],var_name='Comparison',value_name='Ratio')
-        base=alt.Chart(chart).encode(x=alt.X('Ratio:Q',title=M[m][0],axis=alt.Axis(format='.1%' if M[m][4]=='%' else ',.2~f',tickCount=5)),y=alt.Y('Ticker:N',title='Historical company',sort=near.Ticker.tolist()),color=alt.Color('Comparison:N',scale=alt.Scale(domain=['Raw value','Adjusted value'],range=['#869aaf','#287f8a']),legend=alt.Legend(title=None,orient='bottom')),tooltip=['Ticker:N','Comparison:N',alt.Tooltip('Ratio:Q',format='.1%' if M[m][4]=='%' else '.2f')])
+        base=alt.Chart(chart).encode(x=alt.X('Ratio:Q',title=M[m][0],axis=alt.Axis(format='.1%' if M[m][4]=='%' else '.3~s',values=numeric_ticks(chart.Ratio))),y=alt.Y('Ticker:N',title='Historical company',sort=near.Ticker.tolist()),color=alt.Color('Comparison:N',scale=alt.Scale(domain=['Raw value','Adjusted value'],range=['#869aaf','#287f8a']),legend=alt.Legend(title=None,orient='bottom')),tooltip=['Ticker:N','Comparison:N',alt.Tooltip('Ratio:Q',format='.1%' if M[m][4]=='%' else '.2f')])
         render_chart(base.mark_point(filled=True,size=100).properties(title='Raw and adjusted ratios for industry peers',height=max(170,len(near)*40)))
         st.caption('Each pair of dots represents one company. The gray dot is the original ratio; the teal dot is its difference from the peer mean. The sample shows up to 10 companies, including your selection.')
 
@@ -286,7 +322,7 @@ def send_test(side,cfg,sectors,history_length):
 with st.sidebar:
     st.markdown('## EQUITY ACADEMY')
     st.caption('Understand · Explore · Experiment')
-    st.caption('Simplified multi-year screening edition')
+    st.caption('Spacious charts edition')
     page=st.radio('Choose a workspace',['Long strategy','Short strategy','Stock analysis','Investing basics'],key='page')
     st.divider()
     st.metric('Companies included',data.Ticker.nunique())
@@ -372,7 +408,7 @@ if page in ['Long strategy','Short strategy']:
                     grouped=hist.groupby(['Group','Band'],observed=False).size().rename('Count').reset_index()
                     grouped['Share']=grouped.Count/grouped.groupby('Group').Count.transform('sum').replace(0,np.nan)
                     grouped['Range']=grouped.Band.astype(str).map({b:('Up to '+fmt(m,edges[i+1]) if i==0 else 'Above '+fmt(m,edges[i]) if i==len(bounds)-1 else fmt(m,edges[i])+' to '+fmt(m,edges[i+1])) for i,b in enumerate(bounds)})
-                    base=alt.Chart(grouped).encode(x=alt.X('Band:N',sort=bounds,title='Ratio bands (low to high)'),xOffset='Group:N',y=alt.Y('Share:Q',title='Share of each group',axis=alt.Axis(format='.0%',values=[0,.25,.5,.75,1]),scale=alt.Scale(domain=[0,1.1])),color=alt.Color('Group:N',legend=alt.Legend(title=None,orient='bottom'),scale=alt.Scale(domain=['Starting group','Final portfolio'],range=['#91a4b7','#237d89'])),tooltip=['Group:N','Range:N','Count:Q',alt.Tooltip('Share:Q',format='.1%')])
+                    base=alt.Chart(grouped).encode(x=alt.X('Band:N',sort=bounds,title='Ratio bands (low to high)',axis=alt.Axis(labelAngle=0)),xOffset='Group:N',y=alt.Y('Share:Q',title='Share of each group',axis=alt.Axis(format='.0%',values=[0,.25,.5,.75,1]),scale=alt.Scale(domain=[0,1.1])),color=alt.Color('Group:N',legend=alt.Legend(title=None,orient='bottom'),scale=alt.Scale(domain=['Starting group','Final portfolio'],range=['#91a4b7','#237d89'])),tooltip=['Group:N','Range:N','Count:Q',alt.Tooltip('Share:Q',format='.1%')])
                     render_chart(base.mark_bar(cornerRadiusEnd=3).properties(title='Where do selected companies fall?',height=310))
                     with st.expander('Exact band counts and percentages'):
                         st.dataframe(grouped[['Group','Range','Count','Share']].style.format({'Share':'{:.1%}'}),hide_index=True,width='stretch')
@@ -419,21 +455,15 @@ elif page=='Stock analysis':
     a,b,c,d=st.tabs(['Financial story','Ratio explorer','Financial statements','Company directory'])
     with a:
         st.subheader('Is the business growing? Are profits backed by cash?')
-        c1,c2=st.columns(2)
-        with c1:
-            trend(q[['sales']].rename(columns={'sales':'Revenue'})/1e9,'Annual revenue','USD billions')
-            st.caption('Revenue shows how much the company sells, not how much profit it keeps.')
-        with c2:
-            trend(q[['net_income','cfo']].rename(columns={'net_income':'Net income','cfo':'Operating cash flow'})/1e9,'Reported profits versus operating cash','USD billions')
-            st.caption('Compare earnings with cash. A persistent difference is worth investigating.')
+        trend(q[['sales']].rename(columns={'sales':'Revenue'})/1e9,'Annual revenue','USD billions')
+        st.caption('Revenue shows how much the company sells, not how much profit it keeps.')
+        trend(q[['net_income','cfo']].rename(columns={'net_income':'Net income','cfo':'Operating cash flow'})/1e9,'Reported profits versus operating cash','USD billions')
+        st.caption('Compare earnings with cash. A persistent difference is worth investigating.')
         st.subheader('Financial health through time')
-        c1,c2=st.columns(2)
-        with c1:
-            trend(pd.DataFrame({'Gross margin':q.gross_profit/q.sales.where(q.sales>0),'Operating margin':q.ebit/q.sales.where(q.sales>0)}),'How much of each sales dollar remains?','Share of sales',pct=True)
-            st.caption('Gross margin removes direct costs. Operating margin also reflects operating expenses. A falling line suggests less profit per dollar of sales.')
-        with c2:
-            trend(q[['total_debt','cash']].rename(columns={'total_debt':'Total debt','cash':'Cash and investments'})/1e9,'Debt compared with available cash','USD billions')
-            st.caption('These are balance-sheet amounts, not a repayment schedule. Debt above cash does not itself imply financial distress.')
+        trend(pd.DataFrame({'Gross margin':q.gross_profit/q.sales.where(q.sales>0),'Operating margin':q.ebit/q.sales.where(q.sales>0)}),'How much of each sales dollar remains?','Share of sales',pct=True)
+        st.caption('Gross margin removes direct costs. Operating margin also reflects operating expenses. A falling line suggests less profit per dollar of sales.')
+        trend(q[['total_debt','cash']].rename(columns={'total_debt':'Total debt','cash':'Cash and investments'})/1e9,'Debt compared with available cash','USD billions')
+        st.caption('These are balance-sheet amounts, not a repayment schedule. Debt above cash does not itself imply financial distress.')
         st.subheader('Historical share-price changes')
         returns=q.forward_return.copy();returns.index=returns.index+1
         yearly_bars(returns.rename('Annual price change').to_frame(),'Annual price increases and decreases','Price change (%)')
@@ -472,7 +502,7 @@ else:
         st.subheader('What does going long or short mean?')
         st.write('Here is a simple illustration using a starting stock price of $100. Positive bars show gains; negative bars show losses, before costs.')
         demo=pd.DataFrame({'Price at end':['$80','$100','$120'],'Long position':[-20,0,20],'Short position':[20,0,-20]}).melt('Price at end',var_name='Position',value_name='Gain or loss')
-        render_chart(alt.Chart(demo).mark_bar(cornerRadiusEnd=4).encode(x=alt.X('Price at end:N',title='Ending price',sort=['$80','$100','$120']),xOffset='Position:N',y=alt.Y('Gain or loss:Q',title='Gain / loss ($)',axis=alt.Axis(tickCount=5)),color=alt.Color('Position:N',scale=alt.Scale(range=['#27896d','#bf725b'])),tooltip=list(demo.columns)).properties(height=300))
+        render_chart(alt.Chart(demo).mark_bar(cornerRadiusEnd=4).encode(x=alt.X('Price at end:N',title='Ending price',sort=['$80','$100','$120'],axis=alt.Axis(labelAngle=0)),xOffset='Position:N',y=alt.Y('Gain or loss:Q',title='Gain / loss ($)',axis=alt.Axis(values=[-20,-10,0,10,20],format='$d')),color=alt.Color('Position:N',scale=alt.Scale(range=['#27896d','#bf725b'])),tooltip=list(demo.columns)).properties(height=300))
         st.caption('The horizontal axis shows three possible ending prices. The vertical axis is the illustrative change in dollars. This example excludes costs and does not recommend either position.')
         for heading,body in [('Long investing','A long position benefits from a price increase, and loses when the price falls. A low valuation and financial strength are different concepts.'),('Short selling','A short position benefits from a price decline before costs. A price rise can generate losses beyond the amount initially at risk.'),('Value versus quality','Valuation asks what you pay. Quality asks how well the business operates and whether earnings are supported by cash.'),('What is backtesting?','Use old financial information to define a selection rule. Observe later returns and compare with a benchmark. Never use the later return to select the historical portfolio.'),('Why even a great graph can mislead','Too few years, survivor bias, unreliable reporting dates and trying hundreds of rules until one appears profitable can all exaggerate evidence.')]:
             with st.container(border=True):
@@ -504,10 +534,7 @@ else:
         st.metric('Illustrative P/E',f'{price/eps:.1f}×',help='Share price divided by annual earnings per share.')
         st.write(f'A price of {price} dollars and annual earnings of {eps} dollars per share give {price/eps:.1f}×. Holding earnings fixed, a higher price increases P/E; holding price fixed, higher earnings decrease it.')
         st.subheader('Practice: profit is not the same as cash')
-        demo=pd.DataFrame({'Business':['Business A','Business B'],'Profit':[15,15],'Operating cash':[5,20]}).set_index('Business')
-        demo_long=demo.reset_index().melt('Business',var_name='Measure',value_name='Dollars')
-        demo_chart=alt.Chart(demo_long).encode(x=alt.X('Business:N',title='Illustrative business'),xOffset='Measure:N',y=alt.Y('Dollars:Q',title='Illustrative dollars',axis=alt.Axis(values=[0,5,10,15,20,25]),scale=alt.Scale(domain=[0,25])),color=alt.Color('Measure:N',legend=alt.Legend(title=None,orient='bottom'),scale=alt.Scale(range=['#237d89','#c16a42'])),tooltip=['Business:N','Measure:N','Dollars:Q'])
-        render_chart(demo_chart.mark_bar(cornerRadiusEnd=4).properties(height=270,title='Same profit, different cash flow'))
+        cash_example()
         st.caption('Both businesses report $15 of profit. With $100 of assets, A has STA of +10% while B has STA of −5%. This is a difference in cash backing, not proof of accounting fraud.')
         st.subheader('Practice: why importance changes the ranking')
         st.caption('Invented scores for two classroom businesses. 100 is the best relative fit, not a predicted return.')

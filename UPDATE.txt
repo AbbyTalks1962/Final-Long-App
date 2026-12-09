@@ -1,11 +1,21 @@
-EQUITY ACADEMY — SIMPLIFIED MULTI-YEAR SCREENING EDITION
+EQUITY ACADEMY — SPACIOUS CHARTS EDITION
 ===========================================
 1. Extract the ZIP.
 2. Open your existing GitHub repository connected to Streamlit.
 3. Upload and replace app.py, engine.py, metrics.py and requirements.txt.
 4. Keep historical.csv.gz at the repository root. Do not replace or unzip it.
 5. Commit changes. Streamlit should rebuild; reboot the app if necessary.
-   Look for "Simplified multi-year screening edition" in the sidebar.
+   Look for "Spacious charts edition" in the sidebar.
+
+Graph improvements:
+- The profit vs cash example uses wide horizontal comparison bars, with amounts
+  directly beside labels and no crowded axis or legend.
+- All remaining numeric chart axes use explicit major tick values, with
+  automatic chart theming disabled to avoid extra tick labels.
+- Titles sit outside charts, and stock-analysis plots get full-width space.
+
+If the previous simplified version is already deployed, only app.py needs
+replacement; the other code and saved financial data have not changed.
 
 In BOTH Long strategy and Short strategy:
 - Set start and end fiscal years using the new two-handle range slider at the top.
