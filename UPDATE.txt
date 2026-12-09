@@ -1,17 +1,20 @@
-EQUITY ACADEMY — SPACIOUS CHARTS EDITION
+EQUITY ACADEMY — THEME-MATCHED CHARTS EDITION
 ===========================================
 1. Extract the ZIP.
 2. Open your existing GitHub repository connected to Streamlit.
 3. Upload and replace app.py, engine.py, metrics.py and requirements.txt.
 4. Keep historical.csv.gz at the repository root. Do not replace or unzip it.
 5. Commit changes. Streamlit should rebuild; reboot the app if necessary.
-   Look for "Spacious charts edition" in the sidebar.
+   Look for "Theme-matched charts edition" in the sidebar.
 
 Graph improvements:
 - The profit vs cash example uses wide horizontal comparison bars, with amounts
   directly beside labels and no crowded axis or legend.
 - All remaining numeric chart axes use explicit major tick values, with
-  automatic chart theming disabled to avoid extra tick labels.
+  explicit tick values to avoid extra tick labels, with theme-aware text and grid colors.
+- Charts now have transparent backgrounds and follow the app theme. Both axes
+  have labels and units, repeated above each plot for readability.
+- Cash-flow and screening-stage bars also match the app background.
 - Titles sit outside charts, and stock-analysis plots get full-width space.
 
 If the previous simplified version is already deployed, only app.py needs
