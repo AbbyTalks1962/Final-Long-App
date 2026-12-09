@@ -1,0 +1,28 @@
+EQUITY ACADEMY — SIMPLIFIED MULTI-YEAR SCREENING EDITION
+===========================================
+1. Extract the ZIP.
+2. Open your existing GitHub repository connected to Streamlit.
+3. Upload and replace app.py, engine.py, metrics.py and requirements.txt.
+4. Keep historical.csv.gz at the repository root. Do not replace or unzip it.
+5. Commit changes. Streamlit should rebuild; reboot the app if necessary.
+   Look for "Simplified multi-year screening edition" in the sidebar.
+
+In BOTH Long strategy and Short strategy:
+- Set start and end fiscal years using the new two-handle range slider at the top.
+- The default uses every saved financial year: 2014–2018.
+- A range of 2016–2018 uses only those three years of financial statements:
+  you can select 3-year average ROA, STA, CFOA, gross margin, annualized
+  revenue growth, gross margin variability, or the full estimated F-score
+  when the necessary inputs are available.
+- Single-year ratios still use the end year. Shorter multi-year ratios use
+  their required trailing window. Select the matching N-year measure to
+  use the entire selected calendar window.
+- The available ratios in the screening controls now reflect your window.
+  Changing the range can remove unavailable selections; the app alerts you.
+- The before-and-after baseline comparison has been removed, including the four change counters and comparison graphs. Importance sliders, weight graph, optional score breakdown, demeaning, thresholds and final portfolios remain.
+- Sending the screen to historical testing preserves the window length as a
+  rolling lookback. Historical returns are simulated only where later returns exist.
+- Five-year metrics can be analyzed as of 2018 but cannot be return-tested
+  under the conservative reporting lag. No seven-year measures or invented data.
+
+No new data collection or terminal commands required.
